@@ -477,6 +477,10 @@ button.link{background:none;border:0;padding:0;color:var(--c1);cursor:pointer;fo
 .updc .r{color:var(--ink-3);font-size:11.5px}
 .updc.old{box-shadow:0 0 0 1px var(--warn)}
 .updc.old .r{color:var(--warn)}
+.ghbox{background:var(--c1-soft)}
+.ghlist{display:flex;flex-direction:column;gap:6px}
+.ghlist>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:var(--raise)}
+#ghHead{align-self:center}
 
 /* ===== v8 ===== */
 .alert-banner{background:var(--warn-soft);border:1px solid var(--warn);border-radius:16px;padding:16px 20px;margin-bottom:16px;display:flex;gap:14px;align-items:flex-start}
@@ -1043,6 +1047,7 @@ button.link{background:none;border:0;padding:0;color:var(--c1);cursor:pointer;fo
             <div class="muted small">workout_data.csv z Hevy (język polski lub angielski), pomiary_wagi_pelne.csv (waga), plik pomiarów obwodów</div>
             <input type="file" id="csvInput" accept=".csv,.txt" multiple hidden>
           </div>
+          <div class="fsbox ghbox" id="ghBox"></div>
           <div class="fsbox" id="fsBox"><div><b>Automatycznie z folderu</b><p class="small muted" id="fsStatus">Wskaż folder, do którego zapisujesz eksport z Hevy (np. SIŁOWNIA). Przy każdym otwarciu dashboard sam sprawdzi, czy jest nowszy plik workout_data.csv.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="fsPick">Wskaż folder</button><button class="btn" data-act="fsLoad">Wczytaj nowe dane</button></div></div>
           <ol class="small muted" style="padding-left:18px;margin:14px 0 0;line-height:1.8">
             <li>Hevy: Profil → Ustawienia → Eksportuj i importuj dane → Eksportuj treningi. Zapisz plik workout_data.csv w folderze SIŁOWNIA.</li>
@@ -1550,7 +1555,7 @@ function runChecks(){
   return C;
 }
 function renderData(){
-  renderAssumptions();renderExEditor();renderGifs8();document.getElementById("lastImp").innerHTML=LAST_IMPORT?`<div class="ph" style="margin:16px 0 8px"><div><h2 style="font-size:15px">Ostatni import</h2><p>${new Date(LAST_IMPORT.at).toLocaleString("pl-PL")}</p></div></div>`+importReportHTML(LAST_IMPORT):"";if(!FS_OK){document.getElementById("fsBox").hidden=true}setHead("Dane i import",`Baza: ${nf(workouts.length)} serii, ${watchLogs.length} sesji z zegarka, ${weights.length} pomiarów z wagi`);
+  renderAssumptions();renderExEditor();renderGifs8();renderGhBox8();document.getElementById("lastImp").innerHTML=LAST_IMPORT?`<div class="ph" style="margin:16px 0 8px"><div><h2 style="font-size:15px">Ostatni import</h2><p>${new Date(LAST_IMPORT.at).toLocaleString("pl-PL")}</p></div></div>`+importReportHTML(LAST_IMPORT):"";if(!FS_OK){document.getElementById("fsBox").hidden=true}setHead("Dane i import",`Baza: ${nf(workouts.length)} serii, ${watchLogs.length} sesji z zegarka, ${weights.length} pomiarów z wagi`);
   const C=CHECKS_CACHE,w=C.filter(c=>c.level==="warn").length;
   document.getElementById("chkSummary").innerHTML=w?`<span class="tag warn">${w} do sprawdzenia</span>`:`<span class="tag good">wszystko się zgadza</span>`;
   const ic={ok:"✓",warn:"!",info:"i"};
@@ -2790,7 +2795,7 @@ function handleCSV(files,quiet){let addS=0,addB=0,addM=0,addW=0;const reps=[];
         const num=k=>{const x=parseFloat(String(r[k]||"").replace(",","."));return isNaN(x)?null:x},fat=num("body_fat_pct")??num("fat_percent");
         weights.push({d,t,w,bmi:num("bmi")??+(w/(1.78*1.78)).toFixed(1),fat,fatKg:fat==null?null:+(w*fat/100).toFixed(2),muscle:num("muscle_kg"),water:num("water_pct"),protein:num("protein_pct"),bmr:num("bmr_kcal"),bone:num("bone_kg"),visceral:num("visceral_fat"),score:num("body_score"),age:num("body_age"),img:null});addB++});
     }else if(keys.includes("exercise_title")||keys.includes("exercise name")){const R=hevyImport(rows.map(r=>r.exercise_title?r:{...r,exercise_title:r["exercise name"],start_time:r.start_time||r.date,set_index:r.set_index??(parseInt(r["set order"]||"1",10)-1),weight_kg:r.weight_kg??r.weight}),f.name);reps.push(R)
-    }}))).then(()=>{rawWorkouts.sort(cmpRows8);weights.sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t));saveStorage();if(reps.length){const R=reps.length===1?reps[0]:reps.reduce((a,b)=>({...a,workouts:a.workouts+b.workouts,added:a.added+b.added,updated:a.updated+b.updated,unchanged:a.unchanged+b.unchanged,legacy:a.legacy+b.legacy,sets:a.sets+b.sets,warm:a.warm+b.warm,newEx:[...a.newEx,...b.newEx],fuzzy:[...a.fuzzy,...b.fuzzy],warn:[...a.warn,...b.warn],err:[...a.err,...b.err]}));LAST_IMPORT=R;try{localStorage.setItem(STORAGE_KEY_IMPREP,JSON.stringify(R))}catch(e){}refreshAll();if(quiet){if(R.added||R.updated||addB||addM||addW)toast8(`Wczytano dane z repozytorium: ${R.added} ${plural(R.added,"nowy trening","nowe treningi","nowych treningów")}${R.updated?`, ${R.updated} ${plural(R.updated,"zaktualizowany","zaktualizowane","zaktualizowanych")}`:""}${(addB||addW)?`, ${addB} ważeń, ${addW} sesji z zegarka`:""}.${R.newEx.length?` <button class="btn sm" data-act="gifGo">Nowe ćwiczenia: dodaj GIF</button>`:""}`)}else showImportModal(R,addB||addM||addW?impMsg8(addB,addM,addW):"")}else{refreshAll();if(quiet){if(addB||addM||addW)toast8("Z repozytorium. "+impMsg8(addB,addM,addW))}else alert(impMsg8(addB,addM,addW))}csvIn.value=""})}
+    }}))).then(()=>{rawWorkouts.sort(cmpRows8);weights.sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t));saveStorage();if(reps.length){const R=reps.length===1?reps[0]:reps.reduce((a,b)=>({...a,workouts:a.workouts+b.workouts,added:a.added+b.added,updated:a.updated+b.updated,unchanged:a.unchanged+b.unchanged,legacy:a.legacy+b.legacy,sets:a.sets+b.sets,warm:a.warm+b.warm,newEx:[...a.newEx,...b.newEx],fuzzy:[...a.fuzzy,...b.fuzzy],warn:[...a.warn,...b.warn],err:[...a.err,...b.err]}));LAST_IMPORT=R;try{localStorage.setItem(STORAGE_KEY_IMPREP,JSON.stringify(R))}catch(e){}if(quiet)ghAfterRemote8();refreshAll();if(quiet){if(R.added||R.updated||addB||addM||addW)toast8("Z repozytorium. "+impMsg8(addB,addM,addW,R.added,R.updated)+(R.newEx.length?` <button class="btn sm" data-act="gifGo">Nowe ćwiczenia: dodaj GIF</button>`:""))}else showImportModal(R,addB||addM||addW?impMsg8(addB,addM,addW):"")}else{if(quiet)ghAfterRemote8();refreshAll();if(quiet){if(addB||addM||addW)toast8("Z repozytorium. "+impMsg8(addB,addM,addW))}else alert(impMsg8(addB,addM,addW))}csvIn.value=""})}
 function download(content,name){const b=new Blob(["\uFEFF"+content],{type:"text/csv;charset=utf-8;"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 const expW=()=>download("date,time,weight_kg,bmi,body_fat_pct,body_fat_kg,muscle_kg,water_pct,protein_pct,bmr_kcal,bone_kg,visceral_fat,body_score,body_age\n"+weights.map(x=>[x.d,x.t,x.w,x.bmi,x.fat,x.fatKg,x.muscle,x.water,x.protein,x.bmr,x.bone,x.visceral,x.score,x.age].map(v=>v??"").join(",")).join("\n"),"pomiary_wagi_pelne.csv");
 document.getElementById("expW").onclick=expW;document.getElementById("expW2").onclick=expW;
@@ -3247,7 +3252,7 @@ async function remoteSync8(){
   SETTINGS.remote??={};const files=[],hs={};
   for(const p of REMOTE_FILES){try{const r=await fetch(p,{cache:"no-store"});if(!r.ok)continue;const txt=await r.text(),h=hash(txt);if(SETTINGS.remote[p]===h)continue;hs[p]=h;files.push(new File([txt],p.split("/").pop()))}catch(e){}}
   if(!files.length)return;
-  Object.assign(SETTINGS.remote,hs);saveSettings();handleCSV(files,true);
+  Object.assign(SETTINGS.remote,hs);saveSettings();GH_CLEAN_BEFORE=typeof ghDirty8==="function"?!ghDirty8():false;handleCSV(files,true);
 }
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 
@@ -3287,7 +3292,7 @@ function saveWatch8(old){
 function importWatchRows8(rows){let n=0;
   rows.forEach(r=>{const dt=parseDT(r.date||r.data||r.start_time);if(!dt)return;
     const dur=r.duration_hhmmss||r.duration||"",m=dur.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-    let sec=m?(+m[1])*3600+(+m[2])*60+(+(m[3]||0)):parseNum(r.duration_min)*60;if(!(sec>0))return;
+    let sec=m?(m[3]!=null?(+m[1])*3600+(+m[2])*60+(+m[3]):(+m[1])*3600+(+m[2])*60):(!isNaN(parseNum(dur))?parseNum(dur)*60:parseNum(r.duration_min)*60);if(!(sec>0))return;
     const kcal=parseNum(r.calories_kcal??r.calories),hr=parseNum(r.avg_hr_bpm??r.avg_hr);
     const t=(r.start_time&&/^\d{1,2}:\d{2}/.test(r.start_time))?r.start_time.slice(0,5).padStart(5,"0"):dt.t;
     const row={d:dt.d,t,kcal:isNaN(kcal)?0:Math.round(kcal),dur:hms8(sec),sec:Math.round(sec),min:+(sec/60).toFixed(1),hr:isNaN(hr)?null:Math.round(hr)};
@@ -3304,7 +3309,7 @@ document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(
   else if(act==="wDel"){if(confirm(`Usunąć zapis z zegarka z ${fmtD(a.dataset.d)}? Tego nie da się cofnąć.`)){watchLogs=watchLogs.filter(x=>x.d!==a.dataset.d);saveStorage();document.getElementById("wModal").classList.remove("open");refreshAll()}}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.closest?.("#wModal .wform")){e.preventDefault();document.querySelector('#wModal [data-act="wSave"]')?.click()}if(e.key==="Escape")document.getElementById("wModal")?.classList.remove("open")});
-function impMsg8(b,m,w){const p=[];if(w)p.push(`${w} ${plural(w,"sesja","sesje","sesji")} z zegarka`);if(b)p.push(`${b} ${plural(b,"ważenie","ważenia","ważeń")}`);if(m)p.push(`${m} ${plural(m,"pomiar","pomiary","pomiarów")} obwodów`);return p.length?"Zaimportowano: "+p.join(", ")+".":"Nic nowego: te dane już są w dashboardzie."}
+function impMsg8(b,m,w,ta=0,tu=0){const p=[];if(ta)p.push(`${ta} ${plural(ta,"nowy trening","nowe treningi","nowych treningów")}`);if(tu)p.push(`${tu} ${plural(tu,"poprawiony trening","poprawione treningi","poprawionych treningów")}`);if(w)p.push(`${w} ${plural(w,"sesja","sesje","sesji")} z zegarka`);if(b)p.push(`${b} ${plural(b,"ważenie","ważenia","ważeń")}`);if(m)p.push(`${m} ${plural(m,"pomiar","pomiary","pomiarów")} obwodów`);return p.length?"Zaimportowano: "+p.join(", ")+".":"Nic nowego: te dane już są w dashboardzie."}
 
 /* ============ data ostatniej aktualizacji (nagłówek Startu) ============ */
 function renderUpd8(){const el=document.getElementById("updInfo");if(!el)return;
@@ -3313,8 +3318,40 @@ function renderUpd8(){const el=document.getElementById("updInfo");if(!el)return;
   const items=[["Ćwiczenia",last(rawWorkouts.filter(r=>!r.warm))],["Zegarek",last(watchLogs)],["Waga",last(weights)]];
   el.innerHTML=items.map(([l,d])=>{if(!d)return`<span class="updc old"><span class="l">${l}</span><b>brak</b></span>`;
     const n=Math.round((new Date(TODAY+"T12:00")-new Date(d+"T12:00"))/864e5),rel=n===0?"dziś":n===1?"wczoraj":`${n} dni temu`;
-    return`<span class="updc ${n>7?"old":""}" title="${l}: ostatni wpis ${fmtD(d)} (${rel})"><span class="l">${l}</span><b>${fmtDs(d)}</b><span class="r">${rel}</span></span>`}).join("");
+    return`<span class="updc ${n>7?"old":""}" title="${l}: ostatni wpis ${fmtD(d)} (${rel})"><span class="l">${l}</span><b>${fmtDs(d)}</b><span class="r">${rel}</span></span>`}).join("")+`<button class="btn sm primary" id="ghHead" data-act="ghExp" hidden title="Masz wpisy, których nie ma jeszcze na GitHubie">Eksportuj dane</button>`;setTimeout(renderGhBox8,0);
 }
+
+/* ============ eksport do GitHuba: 3 pliki do folderu data ============ */
+function ghFiles8(){const v=x=>x==null||x===""||Number.isNaN(x)?"":x;
+  const watch="date,start_time,duration,calories_kcal,avg_hr_bpm\n"+[...watchLogs].sort((a,b)=>a.d.localeCompare(b.d)).map(x=>[x.d,x.t||"",x.dur||hms8((x.min||0)*60),v(x.kcal),v(x.hr)].join(",")).join("\n")+"\n";
+  const scale="date,time,weight_kg,body_fat_pct,muscle_kg,water_pct,protein_pct,visceral_fat,bone_kg,bmr_kcal,bmi,body_score,body_age\n"+[...weights].sort((a,b)=>(a.d+(a.t||"")).localeCompare(b.d+(b.t||""))).map(x=>[x.d,x.t||"",x.w,v(x.fat),v(x.muscle),v(x.water),v(x.protein),v(x.visceral),v(x.bone),v(x.bmr),v(x.bmi),v(x.score),v(x.age)].join(",")).join("\n")+"\n";
+  const meas="date,"+MKEYS.map(([k])=>k+"_cm").join(",")+"\n"+[...MEASURES].sort((a,b)=>a.d.localeCompare(b.d)).map(m=>[m.d,...MKEYS.map(([k])=>v(m[k]))].join(",")).join("\n")+(MEASURES.length?"\n":"");
+  return[["zegarek_treningi.csv",watch,watchLogs.length,"treningów z zegarka"],["pomiary_wagi_pelne.csv",scale,weights.length,"ważeń"],["pomiary_obwodow.csv",meas,MEASURES.length,"pomiarów obwodów"]];
+}
+const ghHash8=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+s.length};
+const ghCur8=()=>ghFiles8().map(x=>ghHash8(x[1])).join("|");
+function ghDirty8(){const h=ghCur8();if(SETTINGS.ghExpHash==null){SETTINGS.ghExpHash=h;saveSettings()}return SETTINGS.ghExpHash!==h}
+let GH_CLEAN_BEFORE=null;
+function ghAfterRemote8(){if(GH_CLEAN_BEFORE){SETTINGS.ghExpHash=ghCur8();saveSettings()}GH_CLEAN_BEFORE=null}
+function ghDl8(name,content){const b=new Blob([content],{type:"text/csv;charset=utf-8;"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function ghExport8(){const f=ghFiles8();
+  f.forEach(([n,c],i)=>setTimeout(()=>ghDl8(n,c),i*450));
+  SETTINGS.ghExpHash=f.map(x=>ghHash8(x[1])).join("|");SETTINGS.ghExpAt=new Date().toISOString();saveSettings();
+  document.getElementById("wTitle").textContent="Eksport do GitHuba";
+  document.getElementById("wBody").innerHTML=`<p style="margin:0 0 10px">Pobieram 3 pliki. Jeśli przeglądarka zapyta o pobranie kilku plików, wybierz <b>Zezwól</b>.</p>
+    <div class="ghlist">${f.map(([n,c,cnt,l])=>`<div><span><b>${n}</b><br><span class="small muted">${cnt} ${l}</span></span><button class="btn sm" data-act="ghOne" data-n="${n}">Pobierz ponownie</button></div>`).join("")}</div>
+    <ol class="small" style="padding-left:18px;margin:12px 0 0;line-height:1.7"><li>Na GitHubie otwórz folder <b>data</b> i kliknij <b>Add file → Upload files</b>.</li><li>Przeciągnij te 3 pliki i najnowszy <b>workout_data.csv</b> z Hevy. Stare pliki zostaną zastąpione.</li><li>Kliknij <b>Commit changes</b>. Po minucie dane będą widoczne na każdym urządzeniu.</li></ol>
+    <div class="wbtns"><button class="btn primary" data-act="wClose">Gotowe</button></div>`;
+  document.getElementById("wModal").classList.add("open");renderGhBox8();
+}
+function renderGhBox8(){const el=document.getElementById("ghBox");if(!el)return;const d=ghDirty8();
+  el.innerHTML=`<div><b>Eksport do GitHuba</b><p class="small muted">Zegarek, waga i obwody wpisane w dashboardzie, w 3 plikach do folderu data. ${SETTINGS.ghExpAt?`Ostatni eksport: ${new Date(SETTINGS.ghExpAt).toLocaleString("pl-PL",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}.`:""} ${d?`<span class="warnt">Masz nowe wpisy, których nie ma jeszcze na GitHubie.</span>`:"Brak nowych wpisów do eksportu."}</p></div><button class="btn primary" data-act="ghExp">Eksportuj dane</button>`;
+  const hb=document.getElementById("ghHead");if(hb)hb.hidden=!d||state.view!=="start";
+}
+document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a)return;
+  if(a.dataset.act==="ghExp")ghExport8();
+  else if(a.dataset.act==="ghOne"){const f=ghFiles8().find(x=>x[0]===a.dataset.n);if(f)ghDl8(f[0],f[1])}
+});
 
 /* ---- start ---- */
 const load=(k,b)=>{try{const v=JSON.parse(localStorage.getItem(k));return Array.isArray(v)&&v.length?v:[...b]}catch(e){return[...b]}};
